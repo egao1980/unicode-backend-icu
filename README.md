@@ -8,13 +8,20 @@
 `:char-name` `:breaks` `:uset`
 
 ```lisp
-(asdf:load-system "unicode-backend-icu")  ; installs *unicode-backend*
+(asdf:load-system "unicode-backend-icu")  ; registers it: tier :cl-stack, chosen first
 (normalize "café" :form :nfc)
 (unicode-name #\A)                        ; "LATIN CAPITAL LETTER A"
 (idna-name-to-ascii "bücher.de")
 (make-unicode-set :pattern "[:Letter:]")
 (make-break-iterator :grapheme)
 ```
+
+## Notes (0.2.0)
+
+- Tier 1 of the stack's order (cl-stack backend → native Lisp → pure Lisp). Loading registers it; `unicode-protocol` picks it over `unicode-backend-sbcl` and `unicode-backend-cl-unicode` whatever the load order. `(use-icu-backend)` sets it explicitly. Consumers depend on `cl-stack-unicode`, which brings this backend where cl-stack-icu has natives.
+- Passes the shared `unicode-protocol/conformance` suite (run by this repo's test-op).
+- IDNA: ICU's UTS #46 errors (`UIDNAInfo.errors`) signal `unicode-idna-error` with restarts `continue` (ICU's result) and `use-value`. Empty label and length errors only with the option `:verify-dns-length`. `idna-map` is the Map step alone, code point by code point.
+- Unicode data is ICU's (cl-stack-icu 79.1).
 
 ## License
 

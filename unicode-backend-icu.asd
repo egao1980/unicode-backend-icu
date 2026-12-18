@@ -1,9 +1,9 @@
 (defsystem "unicode-backend-icu"
-  :version "0.1.1"
+  :version "0.2.0"
   :description "unicode-protocol backend over cl-stack-icu (ICU4C)"
   :author "Nikolai Matiushev"
   :license "MIT"
-  :depends-on ("unicode-protocol" "cl-stack-icu" "cffi" "trivial-garbage")
+  :depends-on ((:version "unicode-protocol" "0.2.0") "cl-stack-icu" "cffi" "trivial-garbage")
   :serial t
   :pathname "src"
   :components ((:file "package")
