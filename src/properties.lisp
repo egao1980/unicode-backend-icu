@@ -1,7 +1,16 @@
 (in-package #:unicode-backend-icu)
 
+(defconstant +uchar-int-start+ #x1000
+  "UCHAR_INT_START: binary properties come before it, enumerated ones from it.")
+
 (defun %property-int (property)
-  (cffi:foreign-enum-value 'cl-stack-icu:u-property (%property-enum property)))
+  "ICU UProperty for the protocol keyword PROPERTY. One cl-stack-icu does not
+bind signals UNICODE-UNSUPPORTED with capability :PROPERTIES."
+  (or (cffi:foreign-enum-value 'cl-stack-icu:u-property (%property-enum property)
+                               :errorp nil)
+      (error 'unicode-unsupported
+             :capability :properties
+             :message (format nil "ICU backend: unknown property ~s" property))))
 
 (defun %name-choice (choice)
   (cffi:foreign-enum-value 'cl-stack-icu:u-char-name-choice
@@ -18,27 +27,41 @@
   (when (and name (plusp (length name)))
     (intern (string-upcase (substitute #\- #\_ name :test #'char=)) :keyword)))
 
-(defun %property-value-keyword (property value)
+(defun %property-value-keyword (property value &key short)
+  "VALUE of the enumerated PROPERTY as the keyword of its long (or SHORT) alias,
+_ → -; VALUE itself when ICU has no name for it."
   (let ((s (cl-stack-icu:u-get-property-value-name
-            (%property-int property) value (%prop-name-choice nil))))
+            (%property-int property) value (%prop-name-choice short))))
     (or (%icu-name→keyword s) value)))
 
 (defmethod backend-binary-property-p ((backend icu-backend) code-point property)
   (declare (ignore backend))
-  (plusp (cl-stack-icu:u-has-binary-property code-point (%property-int property))))
+  (let ((prop (%property-int property)))
+    (unless (< prop +uchar-int-start+)
+      (error 'unicode-unsupported
+             :capability :properties
+             :message (format nil "ICU backend: ~s is not a binary property" property)))
+    (plusp (cl-stack-icu:u-has-binary-property code-point prop))))
 
 (defmethod backend-int-property ((backend icu-backend) code-point property)
+  "unicode-protocol value spelling: General_Category, Bidi_Class and
+East_Asian_Width as the short alias, Canonical_Combining_Class as an integer,
+every other enumerated property as the long alias (PropertyValueAliases.txt)."
   (declare (ignore backend))
   (let* ((prop (%property-enum property))
-         (v (cl-stack-icu:u-get-int-property-value code-point (%property-int prop))))
-    (case prop
-      (:general-category
-       (or (%gc-keyword (cl-stack-icu:u-char-type code-point))
-           (%gc-keyword v)))
-      ((:canonical-combining-class) v)
-      ((:script :block :bidi-class :east-asian-width)
-       (%property-value-keyword prop v))
-      (otherwise v))))
+         (prop-int (%property-int prop))
+         (v (cl-stack-icu:u-get-int-property-value code-point prop-int)))
+    (cond ((eq prop :general-category)
+           (or (%gc-keyword (cl-stack-icu:u-char-type code-point))
+               (%gc-keyword v)))
+          ((< prop-int +uchar-int-start+) v) ; a binary property: 0 or 1
+          ((member prop '(:canonical-combining-class
+                          :lead-canonical-combining-class
+                          :trail-canonical-combining-class))
+           v)
+          ((member prop '(:bidi-class :east-asian-width))
+           (%property-value-keyword prop v :short t))
+          (t (%property-value-keyword prop v)))))
 
 (defmethod backend-script-extensions ((backend icu-backend) code-point)
   (declare (ignore backend))

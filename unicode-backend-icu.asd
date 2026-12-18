@@ -1,9 +1,9 @@
 (defsystem "unicode-backend-icu"
-  :version "0.1.1"
+  :version "0.2.0"
   :description "unicode-protocol backend over cl-stack-icu (ICU4C)"
   :author "Nikolai Matiushev"
   :license "MIT"
-  :depends-on ("unicode-protocol" "cl-stack-icu" "cffi" "trivial-garbage")
+  :depends-on ((:version "unicode-protocol" "0.2.0") "cl-stack-icu" "cffi" "trivial-garbage")
   :serial t
   :pathname "src"
   :components ((:file "package")
@@ -18,7 +18,7 @@
   :in-order-to ((test-op (test-op "unicode-backend-icu/tests"))))
 
 (defsystem "unicode-backend-icu/tests"
-  :depends-on ("unicode-backend-icu" "rove")
+  :depends-on ("unicode-backend-icu" "unicode-protocol/conformance" "rove")
   :pathname "tests"
   :serial t
   :components ((:file "package")
@@ -29,6 +29,11 @@
                (:file "idna-test")
                (:file "break-test")
                (:file "uset-test"))
+  ;; Own tests, then the shared unicode-protocol suite against the backend the
+  ;; registry picks (ICU, the only one loaded).
   :perform (test-op (o c)
-             (unless (symbol-call :rove :run c)
-               (error "tests failed for ~A" (component-name c)))))
+                    (let ((own (symbol-call :rove :run c))
+                          (shared (symbol-call :rove :run
+                                               (find-system "unicode-protocol/conformance"))))
+                      (unless (and own shared)
+                        (error "tests failed for ~A" (component-name c))))))
