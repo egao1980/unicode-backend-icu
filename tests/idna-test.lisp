@@ -56,8 +56,12 @@
       "U+3002 maps to FULL STOP")
   (ok (string= "ß" (idna-map "ß")) "deviation kept")
   (ok (string= "ss" (idna-map "ß" :transitional t)) "transitional: ß -> ss")
-  (ok (signals (idna-map (string (code-char #xD800))) 'unicode-idna-error)
-      "a surrogate is disallowed")
+  ;; CCL has no character for a surrogate code point.
+  (let ((surrogate (code-char #xD800)))
+    (if surrogate
+        (ok (signals (idna-map (string surrogate)) 'unicode-idna-error)
+            "a surrogate is disallowed")
+        (skip "no surrogate characters in this Lisp")))
   (ok (signals (idna-map (string (code-char #xA0)) :std3 t) 'unicode-idna-error)
       "STD3: U+00A0 maps to SPACE")
   (ok (string= (format nil "a~c" (code-char #x2488))
