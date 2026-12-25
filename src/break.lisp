@@ -36,55 +36,64 @@
 
 (defmethod backend-break-set-text ((backend icu-backend) iterator text)
   (declare (ignore backend))
-  (%break-free-buf iterator)
-  (cffi:with-foreign-string (utf8 (string text) :encoding :utf-8)
-    (cffi:with-foreign-objects ((err :int) (needed :int32))
-      (setf (cffi:mem-ref err :int) (%zero-error))
-      (cl-stack-icu:u-str-from-utf8 (cffi:null-pointer) 0 needed utf8 -1 err)
-      (let* ((n (cffi:mem-ref needed :int32))
-             (buf (cffi:foreign-alloc 'cl-stack-icu:u-char :count (1+ (max n 0)))))
-        (setf (cffi:mem-ref err :int) (%zero-error))
-        (cl-stack-icu:u-str-from-utf8 buf (1+ n) needed utf8 -1 err)
-        (cl-stack-icu:check-icu (cffi:mem-ref err :int) "u-str-from-utf8")
-        (setf (getf (break-raw iterator) :buf) buf)
-        (setf (cffi:mem-ref err :int) (%zero-error))
-        (cl-stack-icu:ubrk-set-text (%break-bi iterator) buf
-                                    (cffi:mem-ref needed :int32) err)
-        (cl-stack-icu:check-icu (cffi:mem-ref err :int) "ubrk-set-text"))))
+  (let* ((string (string text))
+         (count (%utf-16-length string))
+         (buf (cffi:foreign-alloc 'cl-stack-icu:u-char :count (1+ count)))
+         (bound nil))
+    (unwind-protect
+         (cffi:with-foreign-object (err :int)
+           (%write-uchars string buf)
+           (setf (cffi:mem-ref err :int) (%zero-error))
+           (cl-stack-icu:ubrk-set-text (%break-bi iterator) buf count err)
+           (cl-stack-icu:check-icu (cffi:mem-ref err :int) "ubrk-set-text")
+           (setf bound t))
+      (unless bound (cffi:foreign-free buf)))
+    ;; ICU reads BUF from now on, the previous one no more.
+    (%break-free-buf iterator)
+    (setf (getf (break-raw iterator) :buf) buf
+          (getf (break-raw iterator) :offsets) (%utf-16-offsets string)))
   iterator)
+
+(defun %break-index (iterator offset)
+  "String index for the OFFSET ICU answered; NIL for UBRK_DONE."
+  (if (minusp offset)
+      nil
+      (%offset-index offset (getf (break-raw iterator) :offsets))))
+
+(defun %break-offset (iterator index)
+  (%index-offset index (getf (break-raw iterator) :offsets)))
 
 (defmethod backend-break-first ((backend icu-backend) iterator)
   (declare (ignore backend))
-  (cl-stack-icu:ubrk-first (%break-bi iterator)))
+  (%break-index iterator (cl-stack-icu:ubrk-first (%break-bi iterator))))
 
 (defmethod backend-break-last ((backend icu-backend) iterator)
   (declare (ignore backend))
-  (cl-stack-icu:ubrk-last (%break-bi iterator)))
+  (%break-index iterator (cl-stack-icu:ubrk-last (%break-bi iterator))))
 
 (defmethod backend-break-next ((backend icu-backend) iterator)
   (declare (ignore backend))
-  (let ((n (cl-stack-icu:ubrk-next (%break-bi iterator))))
-    (if (minusp n) nil n)))
+  (%break-index iterator (cl-stack-icu:ubrk-next (%break-bi iterator))))
 
 (defmethod backend-break-previous ((backend icu-backend) iterator)
   (declare (ignore backend))
-  (let ((n (cl-stack-icu:ubrk-previous (%break-bi iterator))))
-    (if (minusp n) nil n)))
+  (%break-index iterator (cl-stack-icu:ubrk-previous (%break-bi iterator))))
 
 (defmethod backend-break-current ((backend icu-backend) iterator)
   (declare (ignore backend))
-  (cl-stack-icu:ubrk-current (%break-bi iterator)))
+  (%break-index iterator (cl-stack-icu:ubrk-current (%break-bi iterator))))
 
 (defmethod backend-break-following ((backend icu-backend) iterator offset)
   (declare (ignore backend))
-  (let ((n (cl-stack-icu:ubrk-following (%break-bi iterator) offset)))
-    (if (minusp n) nil n)))
+  (%break-index iterator (cl-stack-icu:ubrk-following
+                          (%break-bi iterator) (%break-offset iterator offset))))
 
 (defmethod backend-break-preceding ((backend icu-backend) iterator offset)
   (declare (ignore backend))
-  (let ((n (cl-stack-icu:ubrk-preceding (%break-bi iterator) offset)))
-    (if (minusp n) nil n)))
+  (%break-index iterator (cl-stack-icu:ubrk-preceding
+                          (%break-bi iterator) (%break-offset iterator offset))))
 
 (defmethod backend-break-is-boundary-p ((backend icu-backend) iterator offset)
   (declare (ignore backend))
-  (plusp (cl-stack-icu:ubrk-is-boundary (%break-bi iterator) offset)))
+  (plusp (cl-stack-icu:ubrk-is-boundary (%break-bi iterator)
+                                        (%break-offset iterator offset))))

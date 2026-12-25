@@ -16,6 +16,12 @@
 (make-break-iterator :grapheme)
 ```
 
+## Fixed in 0.2.1
+
+- Break positions and `uset-span` / `uset-span-back` answer indices of the Lisp string, not ICU's UTF-16 offsets, and cover the text after a character outside the BMP. The spans honour `:start` and `:end`.
+- A NUL no longer ends the text: `(normalize …)`, case mapping, breaks and IDNA see the whole string. `idna-name-to-ascii` of `a`, NUL, `b` answered `"a"`.
+- A lone surrogate signals `unicode-invalid-code-point` in normalization and case mapping and `unicode-idna-error` in IDNA, not `cl-stack-icu:icu-error`. Breaks and sets take it as a code point.
+
 ## Notes (0.2.0)
 
 - Tier 1 of the stack's order (cl-stack backend → native Lisp → pure Lisp). Loading registers it; `unicode-protocol` picks it over `unicode-backend-sbcl` and `unicode-backend-cl-unicode` whatever the load order. `(use-icu-backend)` sets it explicitly. Consumers depend on `cl-stack-unicode`, which brings this backend where cl-stack-icu has natives.

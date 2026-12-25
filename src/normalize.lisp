@@ -17,7 +17,9 @@
                                               (1+ (max n 0))))
              (setf n (cl-stack-icu:unorm2-normalize norm src src-len dest (1+ n) err))
              (cl-stack-icu:check-icu (cffi:mem-ref err :int) "unorm2-normalize")
-             (cl-stack-icu:u-chars-to-lisp dest n))))))))
+             (cl-stack-icu:u-chars-to-lisp dest n))))))
+   :check-surrogates
+   t))
 
 (defmethod backend-normalized-p ((backend icu-backend) string form)
   (declare (ignore backend))
@@ -29,7 +31,9 @@
        (let ((norm (%normalize-instance form err)))
          (cl-stack-icu:check-icu (cffi:mem-ref err :int) "unorm2-get-instance")
          (setf (cffi:mem-ref err :int) (%zero-error))
-         (plusp (cl-stack-icu:unorm2-is-normalized norm src src-len err)))))))
+         (plusp (cl-stack-icu:unorm2-is-normalized norm src src-len err)))))
+   :check-surrogates
+   t))
 
 (defmethod backend-quick-check ((backend icu-backend) string form)
   (declare (ignore backend))
@@ -44,7 +48,9 @@
          (ecase (cl-stack-icu:unorm2-quick-check norm src src-len err)
            (0 :no)
            (1 :yes)
-           (2 :maybe)))))))
+           (2 :maybe)))))
+   :check-surrogates
+   t))
 
 (defmethod backend-normalization-boundary-before-p ((backend icu-backend) code-point form)
   (declare (ignore backend))
