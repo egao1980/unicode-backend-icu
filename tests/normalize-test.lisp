@@ -9,6 +9,17 @@
     (ok (normalized-p comp :form :nfc))
     (ok (not (normalized-p decomp :form :nfc)))))
 
+;; egao1980/unicode-backend-icu#9
+(deftest lone-surrogate-is-an-invalid-code-point
+  (if (code-char #xD800)
+      (let ((text (map 'string #'code-char '(#x61 #xD800 #x62))))
+        (dolist (call (list #'normalize #'normalized-p #'quick-check
+                            #'casefold #'downcase #'upcase #'titlecase))
+          (ok (eql #xD800
+                   (handler-case (funcall call text)
+                     (unicode-invalid-code-point (c) (unicode-error-code-point c)))))))
+      (skip "this Lisp has no surrogate characters")))
+
 (deftest nfd-decomposition
   (let ((comp (string (code-char #x00E9))))
     (ok (string= (normalize comp :form :nfd) (%s #x65 #x301)))

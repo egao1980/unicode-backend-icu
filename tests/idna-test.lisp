@@ -68,3 +68,13 @@
                (handler-bind ((unicode-idna-error #'continue))
                  (idna-map (format nil "a~c" (code-char #x2488)))))
       "restart CONTINUE keeps the code point"))
+
+(deftest idna-does-not-stop-at-nul
+  (let ((name (map 'string #'code-char '(#x61 #x0 #x62))))
+    (ok (string= name (idna-name-to-ascii name)))))
+
+(deftest idna-lone-surrogate
+  (if (code-char #xD800)
+      (ok (signals (idna-name-to-ascii (map 'string #'code-char '(#x61 #xD800 #x62)))
+                   'unicode-idna-error))
+      (skip "this Lisp has no surrogate characters")))
