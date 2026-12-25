@@ -42,7 +42,9 @@
                                             (1+ (max n 0))))
            (setf n (cl-stack-icu:u-str-to-lower dest (1+ n) src src-len "" err))
            (cl-stack-icu:check-icu (cffi:mem-ref err :int) "u-str-to-lower")
-           (cl-stack-icu:u-chars-to-lisp dest n)))))))
+           (cl-stack-icu:u-chars-to-lisp dest n)))))
+   :check-surrogates
+   t))
 
 (defmethod backend-upcase ((backend icu-backend) string &key)
   (declare (ignore backend))
@@ -57,7 +59,9 @@
                                             (1+ (max n 0))))
            (setf n (cl-stack-icu:u-str-to-upper dest (1+ n) src src-len "" err))
            (cl-stack-icu:check-icu (cffi:mem-ref err :int) "u-str-to-upper")
-           (cl-stack-icu:u-chars-to-lisp dest n)))))))
+           (cl-stack-icu:u-chars-to-lisp dest n)))))
+   :check-surrogates
+   t))
 
 (defmethod backend-titlecase ((backend icu-backend) string &key)
   (declare (ignore backend))
@@ -74,4 +78,6 @@
            (setf n (cl-stack-icu:u-str-to-title dest (1+ n) src src-len
                                                 (cffi:null-pointer) "" err))
            (cl-stack-icu:check-icu (cffi:mem-ref err :int) "u-str-to-title")
-           (cl-stack-icu:u-chars-to-lisp dest n)))))))
+           (cl-stack-icu:u-chars-to-lisp dest n)))))
+   :check-surrogates
+   t))

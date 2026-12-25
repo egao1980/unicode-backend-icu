@@ -38,3 +38,11 @@
     (ok (= (break-following it 1) 2))
     (ok (= (break-preceding it 2) 1))
     (ok (= (break-last it) 3))))
+
+;; On a Lisp with 32-bit characters these are two characters, in UTF-16 one
+;; code point: the answer is an index of the string either way.
+(deftest grapheme-surrogate-pair-as-characters
+  (if (code-char #xD800)
+      (let ((text (map 'string #'code-char '(#xD83D #xDE00 #x61))))
+        (ok (equal '(2 3) (%grapheme-ends text))))
+      (skip "this Lisp has no surrogate characters")))

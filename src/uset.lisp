@@ -39,20 +39,24 @@
       (lambda (p n)
         (plusp (cl-stack-icu:uset-contains-string (%uset-ptr set) p n)))))))
 
+(defun %span (function set string start end contained)
+  "Index of STRING that the ICU span FUNCTION answers for START to END."
+  (let ((part (subseq string start end)))
+    (+ start
+       (%offset-index
+        (call-with-uchars part
+                          (lambda (p n)
+                            (funcall function (%uset-ptr set) p n
+                                     (%span-condition contained))))
+        (%utf-16-offsets part)))))
+
 (defmethod backend-uset-span ((backend icu-backend) set string &key (start 0) end contained)
-  (declare (ignore backend start end))
-  ;; ICU span is over whole UTF-16 string; START/END reserved for protocol.
-  (call-with-uchars
-   string
-   (lambda (p n)
-     (cl-stack-icu:uset-span (%uset-ptr set) p n (%span-condition contained)))))
+  (declare (ignore backend))
+  (%span #'cl-stack-icu:uset-span set string (or start 0) end contained))
 
 (defmethod backend-uset-span-back ((backend icu-backend) set string &key start end contained)
-  (declare (ignore backend start end))
-  (call-with-uchars
-   string
-   (lambda (p n)
-     (cl-stack-icu:uset-span-back (%uset-ptr set) p n (%span-condition contained)))))
+  (declare (ignore backend))
+  (%span #'cl-stack-icu:uset-span-back set string (or start 0) end contained))
 
 (defmethod backend-uset-size ((backend icu-backend) set)
   (declare (ignore backend))
