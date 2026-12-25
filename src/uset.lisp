@@ -9,24 +9,19 @@
 
 (defmethod backend-make-unicode-set ((backend icu-backend) &key pattern freeze)
   (declare (ignore backend))
-  (cffi:with-foreign-object (err :int)
-    (setf (cffi:mem-ref err :int) (%zero-error))
-    (let ((ptr
-            (if pattern
-                (call-with-uchars
-                 (string pattern)
-                 (lambda (p n)
-                   (setf (cffi:mem-ref err :int) (%zero-error))
-                   (cl-stack-icu:uset-open-pattern p n err)))
-                (cl-stack-icu:uset-open-empty))))
-      (when pattern
-        (cl-stack-icu:check-icu (cffi:mem-ref err :int) "uset-open-pattern"))
-      (when freeze
-        (cl-stack-icu:uset-freeze ptr))
-      (let ((set (make-instance 'unicode-set :raw ptr :pattern pattern)))
-        (tg:finalize set (lambda ()
-                           (ignore-errors (cl-stack-icu:uset-close ptr))))
-        set))))
+  (let ((ptr (if pattern
+                 (cl-stack-icu:call-with-uchars
+                  (string pattern)
+                  (lambda (p n)
+                    (cl-stack-icu:with-icu-error (err "uset-open-pattern")
+                      (cl-stack-icu:uset-open-pattern p n err))))
+                 (cl-stack-icu:uset-open-empty))))
+    (when freeze
+      (cl-stack-icu:uset-freeze ptr))
+    (let ((set (make-instance 'unicode-set :raw ptr :pattern pattern)))
+      (tg:finalize set (lambda ()
+                         (ignore-errors (cl-stack-icu:uset-close ptr))))
+      set)))
 
 (defmethod backend-uset-contains-p ((backend icu-backend) set object)
   (declare (ignore backend))
@@ -34,7 +29,7 @@
     ((integerp object)
      (plusp (cl-stack-icu:uset-contains (%uset-ptr set) object)))
     (t
-     (call-with-uchars
+     (cl-stack-icu:call-with-uchars
       (string object)
       (lambda (p n)
         (plusp (cl-stack-icu:uset-contains-string (%uset-ptr set) p n)))))))
@@ -44,7 +39,7 @@
   (let ((part (subseq string start end)))
     (+ start
        (%offset-index
-        (call-with-uchars part
+        (cl-stack-icu:call-with-uchars part
                           (lambda (p n)
                             (funcall function (%uset-ptr set) p n
                                      (%span-condition contained))))
@@ -77,7 +72,7 @@
     ((integerp object)
      (cl-stack-icu:uset-add (%uset-ptr set) object))
     (t
-     (call-with-uchars
+     (cl-stack-icu:call-with-uchars
       (string object)
       (lambda (p n)
         (cl-stack-icu:uset-add-string (%uset-ptr set) p n)))))
@@ -89,7 +84,7 @@
     ((integerp object)
      (cl-stack-icu:uset-remove (%uset-ptr set) object))
     (t
-     (call-with-uchars
+     (cl-stack-icu:call-with-uchars
       (string object)
       (lambda (p n)
         (cl-stack-icu:uset-remove-string (%uset-ptr set) p n)))))
