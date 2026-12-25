@@ -13,22 +13,26 @@
 (defun %break-bi (iterator)
   (getf (break-raw iterator) :bi))
 
-(defun %break-free-buf (iterator)
-  (let ((buf (getf (break-raw iterator) :buf)))
+(defun %break-free-buf (raw)
+  "Free the text buffer in the iterator's RAW state, if any."
+  (let ((buf (getf raw :buf)))
     (when (and buf (not (cffi:null-pointer-p buf)))
       (cffi:foreign-free buf)
-      (setf (getf (break-raw iterator) :buf) nil))))
+      (setf (getf raw :buf) nil))))
 
 (defmethod backend-make-break-iterator ((backend icu-backend) kind &key locale)
   (declare (ignore backend))
   (let* ((loc (if (and locale (stringp locale)) locale ""))
          (bi (cl-stack-icu:with-icu-error (err "ubrk-open")
                (cl-stack-icu:ubrk-open (%break-kind kind) loc (cffi:null-pointer) 0 err)))
-         (it (make-instance 'break-iterator
-                            :kind kind
-                            :raw (list :bi bi :buf nil))))
+         ;; Every key is here from the start, so SETF GETF changes this list in
+         ;; place and the finalizer, which closes over RAW (it cannot hold the
+         ;; iterator), sees the last text buffer.
+         (raw (list :bi bi :buf nil :offsets nil))
+         (it (make-instance 'break-iterator :kind kind :raw raw)))
     (tg:finalize it (lambda ()
-                      (ignore-errors (cl-stack-icu:ubrk-close bi))))
+                      (ignore-errors (cl-stack-icu:ubrk-close bi))
+                      (%break-free-buf raw)))
     it))
 
 (defmethod backend-break-set-text ((backend icu-backend) iterator text)
@@ -43,7 +47,7 @@
              (setf bound t))
         (unless bound (cffi:foreign-free buf)))
       ;; ICU reads BUF from now on, the previous one no more.
-      (%break-free-buf iterator)
+      (%break-free-buf (break-raw iterator))
       (setf (getf (break-raw iterator) :buf) buf
             (getf (break-raw iterator) :offsets) (%utf-16-offsets string))))
   iterator)

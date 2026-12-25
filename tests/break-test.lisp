@@ -39,6 +39,23 @@
     (ok (= (break-preceding it 2) 1))
     (ok (= (break-last it) 3))))
 
+(defun %gone-iterator-raw ()
+  "Raw state of a break iterator with text that nothing refers to on return."
+  (let ((it (make-break-iterator :grapheme)))
+    (break-set-text it "some text")
+    (break-set-text it "more text")
+    (break-raw it)))
+
+(deftest break-iterator-frees-its-last-text
+  ;; #10: the last text buffer goes with the iterator, not only earlier ones.
+  (let ((raw (%gone-iterator-raw)))
+    (ok (getf raw :buf))
+    (loop repeat 100
+          while (getf raw :buf)
+          do (tg:gc :full t)
+             (sleep 0.02))
+    (ok (null (getf raw :buf)) "the finalizer freed the text buffer")))
+
 ;; On a Lisp with 32-bit characters these are two characters, in UTF-16 one
 ;; code point: the answer is an index of the string either way.
 (deftest grapheme-surrogate-pair-as-characters
