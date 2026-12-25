@@ -65,40 +65,45 @@ every other enumerated property as the long alias (PropertyValueAliases.txt)."
 
 (defmethod backend-script-extensions ((backend icu-backend) code-point)
   (declare (ignore backend))
-  (cffi:with-foreign-objects ((err :int) (scripts :int32 16))
-    (setf (cffi:mem-ref err :int) (%zero-error))
-    (let ((n (cl-stack-icu:uscript-get-script-extensions code-point scripts 16 err)))
-      (when (= (cffi:mem-ref err :int)
-               (cffi:foreign-enum-value 'cl-stack-icu:u-error-code :buffer-overflow-error))
-        (setf (cffi:mem-ref err :int) (%zero-error))
-        (cffi:with-foreign-object (scripts2 :int32 (max n 1))
-          (setf n (cl-stack-icu:uscript-get-script-extensions code-point scripts2 n err))
-          (cl-stack-icu:check-icu (cffi:mem-ref err :int) "uscript-get-script-extensions")
-          (return-from backend-script-extensions
-            (loop for i below n
-                  collect (%property-value-keyword :script (cffi:mem-aref scripts2 :int32 i))))))
-      (cl-stack-icu:check-icu (cffi:mem-ref err :int) "uscript-get-script-extensions")
-      (loop for i below n
-            collect (%property-value-keyword :script (cffi:mem-aref scripts :int32 i))))))
+  ;; Room for 16 scripts first; a code point with more (U+0965 has 20-odd)
+  ;; overflows and goes again with the count ICU answered.
+  (let ((needed 16))
+    (flet ((extensions (capacity)
+             (cffi:with-foreign-object (scripts :int32 capacity)
+               (cl-stack-icu:with-icu-error (err "uscript-get-script-extensions")
+                 (setf needed (cl-stack-icu:uscript-get-script-extensions
+                               code-point scripts capacity err))
+                 (when (<= needed capacity)
+                   (loop for i below needed
+                         collect (%property-value-keyword
+                                  :script (cffi:mem-aref scripts :int32 i))))))))
+      (handler-case (extensions needed)
+        (cl-stack-icu:icu-error (condition)
+          (if (= (cl-stack-icu:icu-error-code condition)
+                 (cffi:foreign-enum-value 'cl-stack-icu:u-error-code :buffer-overflow-error))
+              (extensions needed)
+              (error condition)))))))
 
 (defmethod backend-char-name ((backend icu-backend) code-point &key (choice :unicode))
   (declare (ignore backend))
-  (cffi:with-foreign-object (err :int)
-    (setf (cffi:mem-ref err :int) (%zero-error))
-    (cffi:with-foreign-pointer (buf 256)
-      (let ((n (cl-stack-icu:u-char-name code-point (%name-choice choice) buf 256 err)))
-        (when (and (cl-stack-icu:u-success-p (cffi:mem-ref err :int)) (plusp n))
-          (cffi:foreign-string-to-lisp buf :count n))))))
+  (cffi:with-foreign-pointer (buf 256)
+    (let ((n (handler-case
+                 (cl-stack-icu:with-icu-error (err "u-char-name")
+                   (cl-stack-icu:u-char-name code-point (%name-choice choice) buf 256 err))
+               ;; No name for CODE-POINT: NIL, as for a name of length 0.
+               (cl-stack-icu:icu-error () 0))))
+      (when (plusp n)
+        (cffi:foreign-string-to-lisp buf :count n)))))
 
 (defmethod backend-lookup-name ((backend icu-backend) name)
   (declare (ignore backend))
-  (cffi:with-foreign-object (err :int)
-    (setf (cffi:mem-ref err :int) (%zero-error))
-    (let ((cp (cl-stack-icu:u-char-from-name
-               (cffi:foreign-enum-value 'cl-stack-icu:u-char-name-choice :unicode)
-               (string name) err)))
-      (when (cl-stack-icu:u-success-p (cffi:mem-ref err :int))
-        cp))))
+  (handler-case
+      (cl-stack-icu:with-icu-error (err "u-char-from-name")
+        (cl-stack-icu:u-char-from-name
+         (cffi:foreign-enum-value 'cl-stack-icu:u-char-name-choice :unicode)
+         (string name) err))
+    ;; ICU knows no such name.
+    (cl-stack-icu:icu-error () nil)))
 
 (defmethod backend-numeric-value ((backend icu-backend) code-point)
   (declare (ignore backend))

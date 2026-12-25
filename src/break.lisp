@@ -13,45 +13,43 @@
 (defun %break-bi (iterator)
   (getf (break-raw iterator) :bi))
 
-(defun %break-free-buf (iterator)
-  (let ((buf (getf (break-raw iterator) :buf)))
+(defun %break-free-buf (raw)
+  "Free the text buffer in the iterator's RAW state, if any."
+  (let ((buf (getf raw :buf)))
     (when (and buf (not (cffi:null-pointer-p buf)))
       (cffi:foreign-free buf)
-      (setf (getf (break-raw iterator) :buf) nil))))
+      (setf (getf raw :buf) nil))))
 
 (defmethod backend-make-break-iterator ((backend icu-backend) kind &key locale)
   (declare (ignore backend))
-  (cffi:with-foreign-object (err :int)
-    (setf (cffi:mem-ref err :int) (%zero-error))
-    (let* ((loc (if (and locale (stringp locale)) locale ""))
-           (bi (cl-stack-icu:ubrk-open (%break-kind kind) loc
-                                       (cffi:null-pointer) 0 err)))
-      (cl-stack-icu:check-icu (cffi:mem-ref err :int) "ubrk-open")
-      (let ((it (make-instance 'break-iterator
-                               :kind kind
-                               :raw (list :bi bi :buf nil))))
-        (tg:finalize it (lambda ()
-                          (ignore-errors (cl-stack-icu:ubrk-close bi))))
-        it))))
+  (let* ((loc (if (and locale (stringp locale)) locale ""))
+         (bi (cl-stack-icu:with-icu-error (err "ubrk-open")
+               (cl-stack-icu:ubrk-open (%break-kind kind) loc (cffi:null-pointer) 0 err)))
+         ;; Every key is here from the start, so SETF GETF changes this list in
+         ;; place and the finalizer, which closes over RAW (it cannot hold the
+         ;; iterator), sees the last text buffer.
+         (raw (list :bi bi :buf nil :offsets nil))
+         (it (make-instance 'break-iterator :kind kind :raw raw)))
+    (tg:finalize it (lambda ()
+                      (ignore-errors (cl-stack-icu:ubrk-close bi))
+                      (%break-free-buf raw)))
+    it))
 
 (defmethod backend-break-set-text ((backend icu-backend) iterator text)
   (declare (ignore backend))
-  (let* ((string (string text))
-         (count (%utf-16-length string))
-         (buf (cffi:foreign-alloc 'cl-stack-icu:u-char :count (1+ count)))
-         (bound nil))
-    (unwind-protect
-         (cffi:with-foreign-object (err :int)
-           (%write-uchars string buf)
-           (setf (cffi:mem-ref err :int) (%zero-error))
-           (cl-stack-icu:ubrk-set-text (%break-bi iterator) buf count err)
-           (cl-stack-icu:check-icu (cffi:mem-ref err :int) "ubrk-set-text")
-           (setf bound t))
-      (unless bound (cffi:foreign-free buf)))
-    ;; ICU reads BUF from now on, the previous one no more.
-    (%break-free-buf iterator)
-    (setf (getf (break-raw iterator) :buf) buf
-          (getf (break-raw iterator) :offsets) (%utf-16-offsets string)))
+  (let ((string (string text))
+        (bound nil))
+    (multiple-value-bind (buf count) (cl-stack-icu:foreign-uchars string)
+      (unwind-protect
+           (progn
+             (cl-stack-icu:with-icu-error (err "ubrk-set-text")
+               (cl-stack-icu:ubrk-set-text (%break-bi iterator) buf count err))
+             (setf bound t))
+        (unless bound (cffi:foreign-free buf)))
+      ;; ICU reads BUF from now on, the previous one no more.
+      (%break-free-buf (break-raw iterator))
+      (setf (getf (break-raw iterator) :buf) buf
+            (getf (break-raw iterator) :offsets) (%utf-16-offsets string))))
   iterator)
 
 (defun %break-index (iterator offset)

@@ -31,53 +31,25 @@
 
 (defmethod backend-downcase ((backend icu-backend) string &key)
   (declare (ignore backend))
-  (call-with-uchars
-   string
-   (lambda (src src-len)
-     (cffi:with-foreign-object (err :int)
-       (setf (cffi:mem-ref err :int) (%zero-error))
-       (let ((n (cl-stack-icu:u-str-to-lower (cffi:null-pointer) 0 src src-len "" err)))
-         (setf (cffi:mem-ref err :int) (%zero-error))
-         (cffi:with-foreign-pointer (dest (* (cffi:foreign-type-size 'cl-stack-icu:u-char)
-                                            (1+ (max n 0))))
-           (setf n (cl-stack-icu:u-str-to-lower dest (1+ n) src src-len "" err))
-           (cl-stack-icu:check-icu (cffi:mem-ref err :int) "u-str-to-lower")
-           (cl-stack-icu:u-chars-to-lisp dest n)))))
-   :check-surrogates
-   t))
+  (cl-stack-icu:with-uchars (src src-len (%checked-string string))
+    (cl-stack-icu:call-with-uchar-output
+     (lambda (dest capacity err)
+       (cl-stack-icu:u-str-to-lower dest capacity src src-len "" err))
+     "u-str-to-lower")))
 
 (defmethod backend-upcase ((backend icu-backend) string &key)
   (declare (ignore backend))
-  (call-with-uchars
-   string
-   (lambda (src src-len)
-     (cffi:with-foreign-objects ((err :int))
-       (setf (cffi:mem-ref err :int) (%zero-error))
-       (let ((n (cl-stack-icu:u-str-to-upper (cffi:null-pointer) 0 src src-len "" err)))
-         (setf (cffi:mem-ref err :int) (%zero-error))
-         (cffi:with-foreign-pointer (dest (* (cffi:foreign-type-size 'cl-stack-icu:u-char)
-                                            (1+ (max n 0))))
-           (setf n (cl-stack-icu:u-str-to-upper dest (1+ n) src src-len "" err))
-           (cl-stack-icu:check-icu (cffi:mem-ref err :int) "u-str-to-upper")
-           (cl-stack-icu:u-chars-to-lisp dest n)))))
-   :check-surrogates
-   t))
+  (cl-stack-icu:with-uchars (src src-len (%checked-string string))
+    (cl-stack-icu:call-with-uchar-output
+     (lambda (dest capacity err)
+       (cl-stack-icu:u-str-to-upper dest capacity src src-len "" err))
+     "u-str-to-upper")))
 
 (defmethod backend-titlecase ((backend icu-backend) string &key)
   (declare (ignore backend))
-  (call-with-uchars
-   string
-   (lambda (src src-len)
-     (cffi:with-foreign-objects ((err :int))
-       (setf (cffi:mem-ref err :int) (%zero-error))
-       (let ((n (cl-stack-icu:u-str-to-title (cffi:null-pointer) 0 src src-len
-                                             (cffi:null-pointer) "" err)))
-         (setf (cffi:mem-ref err :int) (%zero-error))
-         (cffi:with-foreign-pointer (dest (* (cffi:foreign-type-size 'cl-stack-icu:u-char)
-                                            (1+ (max n 0))))
-           (setf n (cl-stack-icu:u-str-to-title dest (1+ n) src src-len
-                                                (cffi:null-pointer) "" err))
-           (cl-stack-icu:check-icu (cffi:mem-ref err :int) "u-str-to-title")
-           (cl-stack-icu:u-chars-to-lisp dest n)))))
-   :check-surrogates
-   t))
+  (cl-stack-icu:with-uchars (src src-len (%checked-string string))
+    (cl-stack-icu:call-with-uchar-output
+     (lambda (dest capacity err)
+       (cl-stack-icu:u-str-to-title dest capacity src src-len
+                                    (cffi:null-pointer) "" err))
+     "u-str-to-title")))

@@ -1,9 +1,9 @@
 (defsystem "unicode-backend-icu"
-  :version "0.2.1"
+  :version "0.2.2"
   :description "unicode-protocol backend over cl-stack-icu (ICU4C)"
   :author "Nikolai Matiushev"
   :license "MIT"
-  :depends-on ((:version "unicode-protocol" "0.2.2") "cl-stack-icu" "cffi" "trivial-garbage")
+  :depends-on ((:version "unicode-protocol" "0.2.2") (:version "cl-stack-icu" "79.1.5") "cffi" "trivial-garbage")
   :serial t
   :pathname "src"
   :components ((:file "package")
@@ -18,7 +18,7 @@
   :in-order-to ((test-op (test-op "unicode-backend-icu/tests"))))
 
 (defsystem "unicode-backend-icu/tests"
-  :depends-on ("unicode-backend-icu" "unicode-protocol/conformance" (:version "rove" "0.15.1") (:version "rove-fixtures" "0.1.2"))
+  :depends-on ("unicode-backend-icu" "unicode-protocol/conformance" "trivial-garbage" (:version "rove" "0.15.1") (:version "rove-fixtures" "0.1.2"))
   :pathname "tests"
   :serial t
   :components ((:file "package")

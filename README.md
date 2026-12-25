@@ -16,6 +16,11 @@
 (make-break-iterator :grapheme)
 ```
 
+## Fixed in 0.2.2
+
+- A break iterator frees its last text buffer when it is collected (each `map-breaks` call leaked one).
+- Uses the cl-stack-icu 79.1.5 call helpers and `uidna-error` instead of local copies. Case mapping is about a third faster.
+
 ## Fixed in 0.2.1
 
 - Break positions and `uset-span` / `uset-span-back` answer indices of the Lisp string, not ICU's UTF-16 offsets, and cover the text after a character outside the BMP. The spans honour `:start` and `:end`.
