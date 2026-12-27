@@ -44,9 +44,10 @@ _ → -; VALUE itself when ICU has no name for it."
     (plusp (cl-stack-icu:u-has-binary-property code-point prop))))
 
 (defmethod backend-int-property ((backend icu-backend) code-point property)
-  "unicode-protocol value spelling: General_Category, Bidi_Class and
-East_Asian_Width as the short alias, Canonical_Combining_Class as an integer,
-every other enumerated property as the long alias (PropertyValueAliases.txt)."
+  "unicode-protocol value spelling: General_Category, Bidi_Class,
+East_Asian_Width and Joining_Type as the short alias, Canonical_Combining_Class
+as an integer, every other enumerated property as the long alias
+(PropertyValueAliases.txt)."
   (declare (ignore backend))
   (let* ((prop (%property-enum property))
          (prop-int (%property-int prop))
@@ -59,7 +60,7 @@ every other enumerated property as the long alias (PropertyValueAliases.txt)."
                           :lead-canonical-combining-class
                           :trail-canonical-combining-class))
            v)
-          ((member prop '(:bidi-class :east-asian-width))
+          ((member prop '(:bidi-class :east-asian-width :joining-type))
            (%property-value-keyword prop v :short t))
           (t (%property-value-keyword prop v)))))
 
