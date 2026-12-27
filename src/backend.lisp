@@ -7,7 +7,7 @@
 
 (defmethod backend-capabilities ((backend icu-backend))
   '(:properties :normalize :nfkc-casefold :casefold :idna :script :emoji
-    :char-name :breaks :uset))
+    :char-name :joining-type :breaks :uset))
 
 (defmethod backend-tier ((backend icu-backend))
   "Tier 1: ICU4C through the stack's own native package, cl-stack-icu."

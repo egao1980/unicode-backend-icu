@@ -5,7 +5,7 @@
 ## Capabilities
 
 `:properties` `:normalize` `:nfkc-casefold` `:casefold` `:idna` `:script` `:emoji`
-`:char-name` `:breaks` `:uset`
+`:char-name` `:joining-type` `:breaks` `:uset`
 
 ```lisp
 (asdf:load-system "unicode-backend-icu")  ; registers it: tier :cl-stack, chosen first
@@ -15,6 +15,10 @@
 (make-unicode-set :pattern "[:Letter:]")
 (make-break-iterator :grapheme)
 ```
+
+## New in 0.3.0
+
+- Joining_Type: `(joining-type #x628)` → `:d` (unicode-protocol 0.3.0). `int-property` answered the long alias `:dual-joining` before.
 
 ## Fixed in 0.2.2
 
